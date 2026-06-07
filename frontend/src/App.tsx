@@ -1,28 +1,103 @@
-import { useEffect, useState } from "react";
-import { Button, ConfigProvider, Layout, Typography, theme } from "antd";
-import { ApiOutlined } from "@ant-design/icons";
-import { fetchOverview } from "./api/client";
+import { useState, useEffect } from "react";
+import { ConfigProvider, Layout, Menu, Typography, theme, message } from "antd";
+import {
+  BrowserRouter,
+  Routes,
+  Route,
+  useLocation,
+  useNavigate,
+} from "react-router-dom";
 import { APP_CODE, APP_NAME, APP_THEME } from "./constants/app";
-import { REQUEST_MESSAGES } from "./constants/messages";
-import { createFallbackOverview } from "./state/dashboard";
-import type { OverviewResponse } from "./types";
-import { FeatureStrip } from "./components/FeatureStrip";
-import { MetricGrid } from "./components/MetricGrid";
-import { OperationsTable } from "./components/OperationsTable";
+import { routes } from "./routes";
+import Dashboard from "./pages/Dashboard";
+import EquipmentList from "./pages/EquipmentList";
+import MaintenancePlanList from "./pages/MaintenancePlanList";
+import MaintenanceRecordList from "./pages/MaintenanceRecordList";
+import "./styles/app.css";
 
-const { Header, Content } = Layout;
+const { Header, Sider, Content } = Layout;
+const { Title } = Typography;
+
+function AppContent() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [collapsed, setCollapsed] = useState(false);
+
+  const selectedKey = routes.find((r) => r.path === location.pathname)?.path || "/";
+
+  const handleMenuClick = (path: string) => {
+    navigate(path);
+  };
+
+  return (
+    <Layout className="app-layout" style={{ minHeight: "100vh" }}>
+      <Header className="topbar" style={{ padding: "0 24px" }}>
+        <div className="brand-block">
+          <span className="brand-code">{APP_CODE}</span>
+          <Title level={4} style={{ margin: 0, color: "#fff" }}>
+            {APP_NAME}
+          </Title>
+        </div>
+      </Header>
+      <Layout>
+        <Sider
+          theme="light"
+          collapsible
+          collapsed={collapsed}
+          onCollapse={setCollapsed}
+          width={220}
+          style={{
+            borderRight: "1px solid #f0f0f0",
+          }}
+        >
+          <Menu
+            mode="inline"
+            selectedKeys={[selectedKey]}
+            style={{ height: "100%", borderRight: 0, paddingTop: 16 }}
+            items={routes.map((route) => ({
+              key: route.path,
+              icon: route.icon,
+              label: route.label,
+              onClick: () => handleMenuClick(route.path),
+            }))}
+          />
+        </Sider>
+        <Content
+          className="main-content"
+          style={{
+            padding: 24,
+            background: "#f5f5f5",
+            minHeight: "calc(100vh - 64px)",
+          }}
+        >
+          <Routes>
+            <Route path="/" element={<Dashboard />} />
+            <Route path="/equipments" element={<EquipmentList />} />
+            <Route path="/maintenance-plans" element={<MaintenancePlanList />} />
+            <Route path="/maintenance-records" element={<MaintenanceRecordList />} />
+            <Route
+              path="/analytics"
+              element={
+                <div style={{ padding: 24, background: "#fff", borderRadius: 8 }}>
+                  <h2>数据分析</h2>
+                  <p>该功能正在开发中...</p>
+                </div>
+              }
+            />
+          </Routes>
+        </Content>
+      </Layout>
+    </Layout>
+  );
+}
 
 export default function App() {
-  const [overview, setOverview] = useState<OverviewResponse>(createFallbackOverview());
-  const [notice, setNotice] = useState(REQUEST_MESSAGES.overviewFallback);
-
   useEffect(() => {
-    fetchOverview()
-      .then((payload) => {
-        setOverview(payload);
-        setNotice("后端服务已联通，当前展示实时接口数据。");
-      })
-      .catch(() => setNotice(REQUEST_MESSAGES.overviewFallback));
+    message.config({
+      top: 60,
+      duration: 2,
+      maxCount: 3,
+    });
   }, []);
 
   return (
@@ -37,30 +112,9 @@ export default function App() {
         },
       }}
     >
-      <Layout className="app-shell">
-        <Header className="topbar">
-          <div className="brand-block">
-            <span className="brand-code">{APP_CODE}</span>
-            <h1 className="brand-title">{APP_NAME}</h1>
-          </div>
-          <Button type="primary" icon={<ApiOutlined />} href={REQUEST_MESSAGES.healthPath}>API Health</Button>
-        </Header>
-        <Content className="workspace">
-          <section className="lead-grid">
-            <article className="hero-panel">
-              <span className="pill">{notice}</span>
-              <Typography.Title level={2}>{overview.appName}</Typography.Title>
-              <p>{overview.description}</p>
-            </article>
-            <MetricGrid items={overview.kpis} />
-          </section>
-          <FeatureStrip items={overview.features} />
-          <section className="work-panel">
-            <Typography.Title level={3}>运营任务流</Typography.Title>
-            <OperationsTable records={overview.records} />
-          </section>
-        </Content>
-      </Layout>
+      <BrowserRouter>
+        <AppContent />
+      </BrowserRouter>
     </ConfigProvider>
   );
 }
